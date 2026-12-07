@@ -14,16 +14,15 @@
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex items-center justify-between">
             <div>
                 <h1 class="text-lg font-bold text-emerald-400">Labo Scan CMU (DataMatrix / PDF-417)</h1>
-                <p class="text-xs text-slate-400">Cadrage optimisé mobile — Environnement de test</p>
+                <p class="text-xs text-slate-400">Diagnostic caméra & décodage — Mode Test</p>
             </div>
             <span class="px-2 py-1 text-xs font-semibold bg-amber-500/20 text-amber-300 rounded-md border border-amber-500/30">
                 MODE TEST
             </span>
         </div>
 
-        <!-- Zone Caméra & Cadrage -->
+        <!-- Zone Caméra -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-            <!-- Sélecteur de profil de cadrage -->
             <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-700 text-xs font-semibold">
                 <button type="button" id="modePdf417" class="py-1.5 px-2 rounded-md bg-emerald-600 text-white transition">
                     PDF-417 Large
@@ -36,35 +35,22 @@
                 </button>
             </div>
 
-            <!-- Aperçu vidéo + Viseur -->
-            <div id="videoContainer" class="relative bg-black rounded-lg overflow-hidden aspect-[4/3] flex items-center justify-center border border-slate-600 cursor-pointer" title="Touchez pour relancer la mise au point">
-                <video id="video" playsinline muted autoplay class="w-full h-full object-cover"></video>
+            <div class="relative bg-black rounded-lg overflow-hidden aspect-[4/3] flex items-center justify-center border border-slate-600">
+                <video id="video" playsinline muted autoplay class="w-full h-full object-contain"></video>
 
-                <!-- Viseur PDF-417 (large horizontal) -->
-                <div id="guidePdf417" class="absolute inset-0 pointer-events-none flex flex-col items-center justify-center px-3">
-                    <div class="w-full max-w-[94%] h-20 border-2 border-emerald-400 rounded-md shadow-[0_0_0_9999px_rgba(0,0,0,0.52)] relative">
-                        <span class="text-[10px] font-mono bg-emerald-500/90 text-slate-950 font-bold px-1.5 py-0.5 rounded">
-                            PDF-417 : cadrer toute la largeur
-                        </span>
-                    </div>
+                <div id="guidePdf417" class="absolute inset-0 pointer-events-none flex items-center justify-center px-2">
+                    <div class="w-full h-24 border-2 border-emerald-400 rounded-md"></div>
                 </div>
 
-                <!-- Viseur DataMatrix (carré compact) -->
-                <div id="guideDatamatrix" class="absolute inset-0 pointer-events-none hidden flex-col items-center justify-center">
-                    <div class="w-36 h-36 border-2 border-cyan-400 rounded-lg shadow-[0_0_0_9999px_rgba(0,0,0,0.52)] relative">
-                        <span class="text-[10px] font-mono bg-cyan-400 text-slate-950 font-bold px-1.5 py-0.5 rounded">
-                            DataMatrix
-                        </span>
-                    </div>
+                <div id="guideDatamatrix" class="absolute inset-0 pointer-events-none hidden items-center justify-center">
+                    <div class="w-36 h-36 border-2 border-cyan-400 rounded-lg"></div>
                 </div>
 
-                <!-- Viseur Polyvalent -->
-                <div id="guideAuto" class="absolute inset-0 pointer-events-none hidden flex-col items-center justify-center px-4">
-                    <div class="w-56 h-32 border-2 border-amber-300 rounded-lg shadow-[0_0_0_9999px_rgba(0,0,0,0.48)]"></div>
+                <div id="guideAuto" class="absolute inset-0 pointer-events-none hidden items-center justify-center px-4">
+                    <div class="w-56 h-32 border-2 border-amber-300 rounded-lg"></div>
                 </div>
             </div>
 
-            <!-- Contrôles Caméra -->
             <div class="flex gap-2">
                 <select id="cameraSelect" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-2 text-xs sm:text-sm text-white truncate">
                     <option value="">Caméra arrière (auto)</option>
@@ -77,14 +63,13 @@
                 </button>
             </div>
 
-            <!-- Astuces + Lecture depuis image/photo -->
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <p id="scanStatus" class="text-xs text-slate-400">
-                    Conseil PDF-417 : reculez légèrement pour inclure les bords gauche et droit.
+                <p id="scanStatus" class="text-xs text-slate-300">
+                    Appuyez sur Démarrer ou prenez une photo nette du code.
                 </p>
                 <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg shrink-0">
-                    Lire une image
-                    <input type="file" id="imageInput" accept="image/*" class="hidden">
+                    Photo / Galerie
+                    <input type="file" id="imageInput" accept="image/*" capture="environment" class="hidden">
                 </label>
             </div>
         </div>
@@ -95,7 +80,7 @@
                 <label class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Données brutes lues dans le code</label>
                 <span id="codeFormat" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-emerald-300 font-mono">Aucun</span>
             </div>
-            <textarea id="scannedOutput" rows="3" placeholder="Le contenu du code scanné apparaîtra ici (tu peux aussi coller un code manuellement pour tester)..."
+            <textarea id="scannedOutput" rows="3" placeholder="Le contenu du code scanné apparaîtra ici..."
                 class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
         </div>
 
@@ -157,11 +142,11 @@
     </div>
 
     <script>
-        let currentMode = 'pdf417'; // 'pdf417' | 'datamatrix' | 'auto'
+        let currentMode = 'pdf417';
         let selectedDeviceId = null;
         let isScanning = false;
+        let frameCount = 0;
 
-        const videoContainer = document.getElementById('videoContainer');
         const cameraSelect = document.getElementById('cameraSelect');
         const startBtn = document.getElementById('startBtn');
         const stopBtn = document.getElementById('stopBtn');
@@ -225,14 +210,6 @@
             modeAutoBtn.className = currentMode === 'auto'
                 ? 'py-1.5 px-2 rounded-md bg-amber-500 text-slate-950 font-bold transition'
                 : 'py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition';
-
-            if (currentMode === 'pdf417') {
-                scanStatus.textContent = "Mode PDF-417 Large : cadrez bien toute la largeur du rectangle (gauche à droite).";
-            } else if (currentMode === 'datamatrix') {
-                scanStatus.textContent = "Mode DataMatrix : approchez ou reculez doucement pour garder le carré net.";
-            } else {
-                scanStatus.textContent = "Mode Polyvalent : détection multi-formats (PDF-417, DataMatrix, QR, 1D).";
-            }
         }
 
         async function switchMode(newMode) {
@@ -269,7 +246,7 @@
                     selectedDeviceId = devices[devices.length - 1].deviceId;
                 }
             } catch (err) {
-                scanStatus.textContent = "Erreur caméra : vérifiez que la page est bien en HTTPS.";
+                scanStatus.textContent = "Erreur liste caméras : " + (err.name || err.message);
             }
         }
 
@@ -282,48 +259,64 @@
         });
 
         function getVideoConstraints() {
-            // Résolution 1920x1080 idéale avec repli fluide sur téléphones modestes
-            const baseVideo = {
-                width: { ideal: 1920 },
-                height: { ideal: 1080 },
-                focusMode: 'continuous'
+            const video = {
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
             };
 
             if (selectedDeviceId) {
-                baseVideo.deviceId = { exact: selectedDeviceId };
+                video.deviceId = { exact: selectedDeviceId };
             } else {
-                baseVideo.facingMode = { ideal: 'environment' };
+                video.facingMode = { ideal: 'environment' };
             }
 
-            return { video: baseVideo, audio: false };
+            return { video, audio: false };
         }
 
         async function startScanner() {
+            if (typeof ZXing === 'undefined') {
+                scanStatus.textContent = "❌ Bibliothèque ZXing non chargée (vérifiez la connexion internet).";
+                return;
+            }
+
             if (!selectedDeviceId) {
                 await initCameras();
             }
 
             stopScanner();
             isScanning = true;
+            frameCount = 0;
             startBtn.classList.add('hidden');
             stopBtn.classList.remove('hidden');
-            updateGuideUI();
+            scanStatus.textContent = "Caméra active — visez le code (DataMatrix ou PDF-417)...";
 
             try {
                 await codeReader.decodeFromConstraints(getVideoConstraints(), 'video', (result, err) => {
-                    if (result && isScanning) {
+                    if (!isScanning) return;
+
+                    if (result) {
                         if (navigator.vibrate) navigator.vibrate(100);
                         scannedOutput.value = result.getText();
                         codeFormat.textContent = ZXing.BarcodeFormat[result.getBarcodeFormat()];
-                        scanStatus.textContent = "✅ Code détecté ! Appuyez sur Démarrer pour un autre scan.";
+                        scanStatus.textContent = "✅ Code détecté ! Appuyez sur Démarrer pour scanner un autre code.";
                         stopScanner();
+                        return;
+                    }
+
+                    if (err && err.name !== 'NotFoundException') {
+                        scanStatus.textContent = "Alerte lecture : " + (err.name || err.message);
+                    } else {
+                        frameCount++;
+                        if (frameCount % 25 === 0) {
+                            scanStatus.textContent = `Recherche en cours (${currentMode.toUpperCase()})... rapprochez ou éloignez le code.`;
+                        }
                     }
                 });
             } catch (err) {
                 isScanning = false;
                 startBtn.classList.remove('hidden');
                 stopBtn.classList.add('hidden');
-                scanStatus.textContent = "Impossible d'ouvrir la caméra : " + (err.message || "vérifiez les permissions.");
+                scanStatus.textContent = "❌ Erreur caméra : " + (err.name || '') + " — " + (err.message || "vérifiez l'accès caméra.");
             }
         }
 
@@ -342,21 +335,11 @@
             scanStatus.textContent = "Caméra arrêtée.";
         });
 
-        // Toucher la vidéo relance la capture/mise au point si la caméra est active
-        videoContainer.addEventListener('click', async () => {
-            if (isScanning) {
-                scanStatus.textContent = "Recalage de la mise au point...";
-                stopScanner();
-                await startScanner();
-            }
-        });
-
-        // Décodage direct d'une image depuis la galerie ou l'appareil photo
         imageInput.addEventListener('change', async (e) => {
             const file = e.target.files && e.target.files[0];
             if (!file) return;
 
-            scanStatus.textContent = "Analyse de l'image en cours...";
+            scanStatus.textContent = "Analyse de la photo en cours...";
             const reader = new FileReader();
             reader.onload = async () => {
                 const img = new Image();
@@ -366,9 +349,9 @@
                         if (navigator.vibrate) navigator.vibrate(100);
                         scannedOutput.value = result.getText();
                         codeFormat.textContent = ZXing.BarcodeFormat[result.getBarcodeFormat()];
-                        scanStatus.textContent = "✅ Code lu depuis l'image !";
+                        scanStatus.textContent = "✅ Code lu depuis la photo !";
                     } catch (err) {
-                        scanStatus.textContent = "❌ Aucun DataMatrix/PDF-417 lisible sur cette image (essayez une photo plus nette et cadrée).";
+                        scanStatus.textContent = "❌ Code non reconnu sur cette photo (" + (err.name || "décodage impossible") + ").";
                     }
                 };
                 img.src = reader.result;
@@ -377,20 +360,17 @@
             imageInput.value = '';
         });
 
-        // Gestion de l'affichage Auth
         document.getElementById('authType').addEventListener('change', (e) => {
             document.getElementById('basicBox').classList.toggle('hidden', e.target.value !== 'basic');
             document.getElementById('tokenBox').classList.toggle('hidden', e.target.value !== 'bearer');
         });
 
-        // Sauvegarde locale pratique
         ['apiUrl', 'username'].forEach(id => {
             const el = document.getElementById(id);
             el.value = localStorage.getItem('test_' + id) || '';
             el.addEventListener('input', () => localStorage.setItem('test_' + id, el.value));
         });
 
-        // Appel vers le serveur relais parallèle
         document.getElementById('testApiBtn').addEventListener('click', async () => {
             const responseBox = document.getElementById('apiResponse');
             const statusBadge = document.getElementById('httpStatus');
