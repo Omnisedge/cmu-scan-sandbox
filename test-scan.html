@@ -71,16 +71,38 @@
 
             <div class="grid grid-cols-2 gap-2">
                 <div>
+                    <label class="text-xs text-slate-400 block mb-1">Méthode HTTP</label>
+                    <select id="method" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                        <option value="AUTO">AUTO (GET ou POST selon JSON)</option>
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                        <option value="PUT">PUT</option>
+                    </select>
+                </div>
+                <div>
                     <label class="text-xs text-slate-400 block mb-1">Authentification</label>
                     <select id="authType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
                         <option value="basic">Identifiant + Mot de passe (Basic)</option>
                         <option value="bearer">Token (Bearer JWT)</option>
-                        <option value="none">Aucune (ou dans le JSON)</option>
+                        <option value="custom">En-tête personnalisé</option>
+                        <option value="none">Aucune (ou session/login)</option>
                     </select>
                 </div>
-                <div id="tokenBox" class="hidden">
-                    <label class="text-xs text-slate-400 block mb-1">Token</label>
-                    <input type="password" id="token" placeholder="eyJhbGci..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+            </div>
+
+            <div id="tokenBox" class="hidden">
+                <label class="text-xs text-slate-400 block mb-1">Token</label>
+                <input type="password" id="token" placeholder="eyJhbGci..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+            </div>
+
+            <div id="customHeaderBox" class="hidden grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Nom de l'en-tête</label>
+                    <input type="text" id="customHeaderName" placeholder="ex: X-API-Key" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Valeur de l'en-tête</label>
+                    <input type="password" id="customHeaderValue" placeholder="clé secrète" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
                 </div>
             </div>
 
@@ -96,10 +118,57 @@
             </div>
 
             <div>
-                <label class="text-xs text-slate-400 block mb-1">Corps JSON (Optionnel - laisser vide pour une requête GET)</label>
+                <label class="text-xs text-slate-400 block mb-1">Corps JSON de la requête (Optionnel - <code class="text-amber-300">{{CODE}}</code>)</label>
                 <textarea id="payloadTemplate" rows="2" placeholder='Ex: {"numero_carte": "{{CODE}}"}'
                     class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono text-slate-300"></textarea>
             </div>
+
+            <!-- Connexion préalable (LoginUrl + Token Path) -->
+            <details class="bg-slate-950/70 border border-slate-700 rounded-lg p-3 space-y-2.5">
+                <summary class="text-xs font-semibold text-cyan-300 cursor-pointer select-none">
+                    Connexion préalable (Login URL, Cookie & Chemin du Token) — Optionnel
+                </summary>
+
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="col-span-2">
+                        <label class="text-[11px] text-slate-400 block mb-1">URL de connexion (loginUrl)</label>
+                        <input type="text" id="loginUrl" placeholder="https://api.exemple.ci/auth/login"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white">
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Méthode</label>
+                        <select id="loginMethod" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white">
+                            <option value="POST">POST</option>
+                            <option value="GET">GET</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[11px] text-slate-400 block mb-1">
+                        Chemin du token dans la réponse JSON (ex. : <code class="text-amber-300">token</code> ou <code class="text-amber-300">data.access_token</code>)
+                    </label>
+                    <input type="text" id="loginTokenPath" placeholder="data.token"
+                        class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white">
+                </div>
+
+                <div>
+                    <label class="text-[11px] text-slate-400 block mb-1">
+                        Corps JSON de connexion (variables : <code class="text-amber-300">{{USERNAME}}</code>, <code class="text-amber-300">{{PASSWORD}}</code>)
+                    </label>
+                    <textarea id="loginPayloadTemplate" rows="2" placeholder='{"username":"{{USERNAME}}","password":"{{PASSWORD}}"}'
+                        class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs font-mono text-slate-300"></textarea>
+                </div>
+            </details>
+
+            <!-- Option certificat SSL interne / auto-signé -->
+            <label class="flex items-start gap-2.5 bg-slate-950/70 border border-slate-700 rounded-lg p-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="allowInsecureSsl" class="mt-0.5 rounded border-slate-600 text-amber-500 focus:ring-0">
+                <span class="text-xs text-slate-300 leading-snug">
+                    <strong class="text-amber-300">Accepter les certificats SSL internes / auto-signés</strong>
+                    <span class="block text-[11px] text-slate-400">À utiliser uniquement en mode test sur un réseau interne avec certificat HTTPS non public.</span>
+                </span>
+            </label>
 
             <button type="button" id="testApiBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg text-sm transition">
                 Interroger l'API avec ce code
@@ -310,15 +379,32 @@
         startBtn.addEventListener('click', startCam);
         stopBtn.addEventListener('click', () => { stopCam(); scanStatus.textContent = 'Caméra arrêtée.'; });
 
-        document.getElementById('authType').addEventListener('change', (e) => {
-            document.getElementById('basicBox').classList.toggle('hidden', e.target.value !== 'basic');
-            document.getElementById('tokenBox').classList.toggle('hidden', e.target.value !== 'bearer');
-        });
+        const authTypeSelect = document.getElementById('authType');
+        const basicBox = document.getElementById('basicBox');
+        const tokenBox = document.getElementById('tokenBox');
+        const customHeaderBox = document.getElementById('customHeaderBox');
 
-        ['apiUrl', 'username'].forEach(id => {
+        function updateAuthFields() {
+            const val = authTypeSelect.value;
+            basicBox.classList.toggle('hidden', val !== 'basic');
+            tokenBox.classList.toggle('hidden', val !== 'bearer');
+            customHeaderBox.classList.toggle('hidden', val !== 'custom');
+            customHeaderBox.classList.toggle('flex', val === 'custom');
+        }
+
+        authTypeSelect.addEventListener('change', updateAuthFields);
+        updateAuthFields();
+
+        ['apiUrl', 'username', 'loginUrl', 'loginTokenPath'].forEach(id => {
             const el = document.getElementById(id);
             el.value = localStorage.getItem('test_' + id) || '';
             el.addEventListener('input', () => localStorage.setItem('test_' + id, el.value));
+        });
+
+        const allowInsecureSslEl = document.getElementById('allowInsecureSsl');
+        allowInsecureSslEl.checked = localStorage.getItem('test_allowInsecureSsl') === 'true';
+        allowInsecureSslEl.addEventListener('change', () => {
+            localStorage.setItem('test_allowInsecureSsl', String(allowInsecureSslEl.checked));
         });
 
         document.getElementById('testApiBtn').addEventListener('click', async () => {
@@ -340,12 +426,20 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         apiUrl: document.getElementById('apiUrl').value.trim(),
-                        authType: document.getElementById('authType').value,
+                        method: document.getElementById('method').value,
+                        authType: authTypeSelect.value,
                         username: document.getElementById('username').value.trim(),
                         password: document.getElementById('password').value,
                         token: document.getElementById('token').value.trim(),
+                        customHeaderName: document.getElementById('customHeaderName').value.trim(),
+                        customHeaderValue: document.getElementById('customHeaderValue').value,
                         scannedCode: scannedCode,
-                        payloadTemplate: document.getElementById('payloadTemplate').value
+                        payloadTemplate: document.getElementById('payloadTemplate').value,
+                        loginUrl: document.getElementById('loginUrl').value.trim(),
+                        loginMethod: document.getElementById('loginMethod').value,
+                        loginTokenPath: document.getElementById('loginTokenPath').value.trim(),
+                        loginPayloadTemplate: document.getElementById('loginPayloadTemplate').value,
+                        allowInsecureSsl: allowInsecureSslEl.checked
                     })
                 });
 
