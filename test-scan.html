@@ -3,22 +3,29 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diagnostic Scan - DataMatrix / PDF-417</title>
+    <title>Bac à Sable - Scan DataMatrix / PDF-417 & API</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen p-4 font-sans">
 
     <div class="max-w-lg mx-auto space-y-4">
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
-            <h1 class="text-lg font-bold text-emerald-400">Diagnostic Scan (DataMatrix / PDF-417)</h1>
-            <p id="supportInfo" class="text-xs text-slate-400 mt-1">Vérification des capacités du navigateur...</p>
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg font-bold text-emerald-400">Labo Scan CMU (DataMatrix / PDF-417)</h1>
+                <p id="supportInfo" class="text-xs text-slate-400 mt-0.5">Vérification des capacités du navigateur...</p>
+            </div>
+            <span class="px-2 py-1 text-xs font-semibold bg-amber-500/20 text-amber-300 rounded-md border border-amber-500/30 shrink-0">
+                MODE TEST
+            </span>
         </div>
 
+        <!-- Caméra & Photo -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
             <div class="relative bg-black rounded-lg overflow-hidden aspect-[4/3] flex items-center justify-center border border-slate-600">
                 <video id="video" playsinline muted autoplay class="w-full h-full object-contain"></video>
                 <canvas id="workCanvas" class="hidden"></canvas>
+                <div class="absolute inset-2 border-2 border-dashed border-emerald-400/70 rounded-md pointer-events-none"></div>
             </div>
 
             <div class="flex gap-2 flex-wrap">
@@ -28,7 +35,7 @@
                 <button type="button" id="stopBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3 py-2 rounded-lg text-sm hidden">
                     Stop
                 </button>
-                <label class="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+                <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold px-4 py-2 rounded-lg text-sm">
                     Photo / Galerie
                     <input type="file" id="imageInput" accept="image/*" capture="environment" class="hidden">
                 </label>
@@ -36,20 +43,76 @@
 
             <p id="scanStatus" class="text-xs text-amber-300">Prêt pour le test.</p>
 
-            <!-- Aperçu de l'image analysée -->
             <div id="previewBox" class="hidden pt-2 border-t border-slate-700">
                 <p class="text-[11px] text-slate-400 mb-1">Aperçu envoyé au décodeur :</p>
                 <img id="debugImg" alt="Aperçu décodage" class="max-h-40 rounded border border-slate-600 mx-auto">
             </div>
         </div>
 
+        <!-- 1. Données brutes lues -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
             <div class="flex justify-between items-center">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Données brutes lues</label>
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Données brutes lues dans le code</label>
                 <span id="codeFormat" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-emerald-300 font-mono">Aucun</span>
             </div>
-            <textarea id="scannedOutput" rows="3" placeholder="Le texte décodé apparaîtra ici..."
-                class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300"></textarea>
+            <textarea id="scannedOutput" rows="3" placeholder="Le contenu du code scanné apparaîtra ici (tu peux aussi coller un code manuellement)..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <!-- 2. Paramètres API Nationale -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-400 block">2. Paramètres de test API Nationale</label>
+
+            <div>
+                <label class="text-xs text-slate-400 block mb-1">URL de l'endpoint (mets <code class="text-amber-300">{{CODE}}</code> là où le numéro doit aller)</label>
+                <input type="text" id="apiUrl" placeholder="https://api.exemple.ci/v1/cartes/{{CODE}}"
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Authentification</label>
+                    <select id="authType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                        <option value="basic">Identifiant + Mot de passe (Basic)</option>
+                        <option value="bearer">Token (Bearer JWT)</option>
+                        <option value="none">Aucune (ou dans le JSON)</option>
+                    </select>
+                </div>
+                <div id="tokenBox" class="hidden">
+                    <label class="text-xs text-slate-400 block mb-1">Token</label>
+                    <input type="password" id="token" placeholder="eyJhbGci..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+            </div>
+
+            <div id="basicBox" class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Identifiant</label>
+                    <input type="text" id="username" placeholder="ex: opt_tonkpi" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Mot de passe</label>
+                    <input type="password" id="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-xs text-slate-400 block mb-1">Corps JSON (Optionnel - laisser vide pour une requête GET)</label>
+                <textarea id="payloadTemplate" rows="2" placeholder='Ex: {"numero_carte": "{{CODE}}"}'
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono text-slate-300"></textarea>
+            </div>
+
+            <button type="button" id="testApiBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg text-sm transition">
+                Interroger l'API avec ce code
+            </button>
+        </div>
+
+        <!-- 3. Réponse API -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex justify-between items-center">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Réponse renvoyée par l'API</label>
+                <span id="httpStatus" class="text-xs font-mono text-slate-400">En attente</span>
+            </div>
+            <pre id="apiResponse" class="bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-amber-200 overflow-x-auto max-h-80 whitespace-pre-wrap">// Les informations retournées par le serveur national s'afficheront ici...</pre>
         </div>
     </div>
 
@@ -71,7 +134,6 @@
         let timer = null;
         let isScanning = false;
         let nativeDetector = null;
-        let supportedNativeFormats = [];
 
         const hints = new Map();
         hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
@@ -87,15 +149,15 @@
         (async () => {
             if ('BarcodeDetector' in window) {
                 try {
-                    supportedNativeFormats = await window.BarcodeDetector.getSupportedFormats();
-                    const usable = supportedNativeFormats.filter(f => ['data_matrix', 'pdf417', 'qr_code', 'code_128'].includes(f));
+                    const supported = await window.BarcodeDetector.getSupportedFormats();
+                    const usable = supported.filter(f => ['data_matrix', 'pdf417', 'qr_code', 'code_128'].includes(f));
                     if (usable.length) nativeDetector = new window.BarcodeDetector({ formats: usable });
-                    supportInfo.textContent = 'BarcodeDetector formats : ' + (usable.join(', ') || 'aucun 2D/PDF417 supporté');
+                    supportInfo.textContent = 'Formats natifs : ' + (usable.join(', ') || 'aucun 2D/PDF417') + ' + ZXing';
                 } catch (e) {
-                    supportInfo.textContent = 'BarcodeDetector erreur : ' + e.message;
+                    supportInfo.textContent = 'Moteur ZXing actif (' + e.message + ')';
                 }
             } else {
-                supportInfo.textContent = 'BarcodeDetector absent -> utilisation de ZXing uniquement.';
+                supportInfo.textContent = 'Moteur ZXing actif (BarcodeDetector non supporté)';
             }
         })();
 
@@ -105,6 +167,7 @@
         }
 
         function setFound(val, fmt, engine) {
+            if (navigator.vibrate) navigator.vibrate(100);
             scannedOutput.value = val;
             codeFormat.textContent = fmt || 'OK';
             scanStatus.textContent = `✅ Lu via ${engine} !`;
@@ -163,23 +226,20 @@
             reader.onload = () => {
                 const img = new Image();
                 img.onload = async () => {
-                    // 1. Image originale
                     showPreview(img.src);
                     if (await tryDecodeSource(img)) return;
 
-                    // 2. Contraste élevé
                     const highContrastUrl = drawProcessedImage(img, true, false);
                     const img2 = new Image();
                     img2.onload = async () => {
                         showPreview(highContrastUrl);
                         if (await tryDecodeSource(img2)) return;
 
-                        // 3. Bande centrale contrastée (utile pour PDF-417)
                         const bandUrl = drawProcessedImage(img, true, true);
                         const img3 = new Image();
                         img3.onload = async () => {
                             showPreview(bandUrl);
-                            if (await tryDecodeSource(img3, '❌ Code non reconnu même après contraste et recadrage.')) return;
+                            await tryDecodeSource(img3, '❌ Code non reconnu même après contraste et recadrage.');
                         };
                         img3.src = bandUrl;
                     };
@@ -249,6 +309,54 @@
 
         startBtn.addEventListener('click', startCam);
         stopBtn.addEventListener('click', () => { stopCam(); scanStatus.textContent = 'Caméra arrêtée.'; });
+
+        document.getElementById('authType').addEventListener('change', (e) => {
+            document.getElementById('basicBox').classList.toggle('hidden', e.target.value !== 'basic');
+            document.getElementById('tokenBox').classList.toggle('hidden', e.target.value !== 'bearer');
+        });
+
+        ['apiUrl', 'username'].forEach(id => {
+            const el = document.getElementById(id);
+            el.value = localStorage.getItem('test_' + id) || '';
+            el.addEventListener('input', () => localStorage.setItem('test_' + id, el.value));
+        });
+
+        document.getElementById('testApiBtn').addEventListener('click', async () => {
+            const responseBox = document.getElementById('apiResponse');
+            const statusBadge = document.getElementById('httpStatus');
+            const scannedCode = scannedOutput.value.trim();
+
+            if (!scannedCode) {
+                alert("Scanne d'abord une carte/un récépissé ou saisis un code.");
+                return;
+            }
+
+            responseBox.textContent = "Interrogation de l'API nationale en cours...";
+            statusBadge.textContent = "Chargement...";
+
+            try {
+                const res = await fetch('/api/test-national', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apiUrl: document.getElementById('apiUrl').value.trim(),
+                        authType: document.getElementById('authType').value,
+                        username: document.getElementById('username').value.trim(),
+                        password: document.getElementById('password').value,
+                        token: document.getElementById('token').value.trim(),
+                        scannedCode: scannedCode,
+                        payloadTemplate: document.getElementById('payloadTemplate').value
+                    })
+                });
+
+                const result = await res.json();
+                statusBadge.textContent = `HTTP ${result.status || 'ERR'}`;
+                responseBox.textContent = JSON.stringify(result, null, 2);
+            } catch (err) {
+                statusBadge.textContent = "Erreur réseau";
+                responseBox.textContent = err.message;
+            }
+        });
     </script>
 </body>
 </html>
