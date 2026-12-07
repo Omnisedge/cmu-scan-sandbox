@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bac à Sable - Scan DataMatrix / PDF-417 & API</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Bibliothèque ZXing spécialisée DataMatrix, PDF-417, QR et Codes-barres -->
+    <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen p-4 font-sans">
+
+    <div class="max-w-lg mx-auto space-y-4">
+        <!-- En-tête -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg font-bold text-emerald-400">Labo Scan CMU (DataMatrix / PDF-417)</h1>
+                <p class="text-xs text-slate-400">Environnement de test isolé</p>
+            </div>
+            <span class="px-2 py-1 text-xs font-semibold bg-amber-500/20 text-amber-300 rounded-md border border-amber-500/30">
+                MODE TEST
+            </span>
+        </div>
+
+        <!-- Zone Caméra -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
+            <div class="relative bg-black rounded-lg overflow-hidden aspect-video flex items-center justify-center border border-slate-600">
+                <video id="video" class="w-full h-full object-cover"></video>
+                <!-- Viseur central -->
+                <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+                    <div class="w-48 h-32 border-2 border-emerald-400/80 rounded-lg shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <select id="cameraSelect" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white">
+                    <option value="">Caméra par défaut (Arrière)</option>
+                </select>
+                <button id="startBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+                    Démarrer
+                </button>
+                <button id="stopBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3 py-2 rounded-lg text-sm hidden">
+                    Stop
+                </button>
+            </div>
+            <p id="scanStatus" class="text-xs text-slate-400 text-center">Prêt à scanner un DataMatrix (carte) ou PDF-417 (récépissé).</p>
+        </div>
+
+        <!-- Résultat du Scan Brut -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex justify-between items-center">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Données brutes lues dans le code</label>
+                <span id="codeFormat" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-emerald-300 font-mono">Aucun</span>
+            </div>
+            <textarea id="scannedOutput" rows="3" placeholder="Le contenu du code scanné apparaîtra ici (tu peux aussi coller un code manuellement pour tester)..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
+        </div>
+
+        <!-- Configuration de l'API Nationale -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-400 block">2. Paramètres de test API Nationale</label>
+            
+            <div>
+                <label class="text-xs text-slate-400 block mb-1">URL de l'endpoint (mets <code class="text-amber-300">{{CODE}}</code> là où le numéro doit aller)</label>
+                <input type="text" id="apiUrl" placeholder="https://api.exemple.ci/v1/cartes/{{CODE}}" 
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Authentification</label>
+                    <select id="authType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                        <option value="basic">Identifiant + Mot de passe (Basic)</option>
+                        <option value="bearer">Token (Bearer JWT)</option>
+                        <option value="none">Aucune (ou dans le JSON)</option>
+                    </select>
+                </div>
+                <div id="tokenBox" class="hidden">
+                    <label class="text-xs text-slate-400 block mb-1">Token</label>
+                    <input type="password" id="token" placeholder="eyJhbGci..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+            </div>
+
+            <div id="basicBox" class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Identifiant</label>
+                    <input type="text" id="username" placeholder="ex: opt_tonkpi" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Mot de passe</label>
+                    <input type="password" id="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-xs text-slate-400 block mb-1">Corps JSON (Optionnel - laisser vide pour une requête GET)</label>
+                <textarea id="payloadTemplate" rows="2" placeholder='Ex: {"numero_carte": "{{CODE}}"}'
+                    class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono text-slate-300"></textarea>
+            </div>
+
+            <button id="testApiBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg text-sm transition">
+                Interroger l'API avec ce code
+            </button>
+        </div>
+
+        <!-- Réponse de l'API -->
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex justify-between items-center">
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Réponse renvoyée par l'API</label>
+                <span id="httpStatus" class="text-xs font-mono text-slate-400">En attente</span>
+            </div>
+            <pre id="apiResponse" class="bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-amber-200 overflow-x-auto max-h-80 whitespace-pre-wrap">// Les informations retournées par le serveur national s'afficheront ici...</pre>
+        </div>
+    </div>
+
+    <script>
+        // Configuration ZXing Multi-formats (DataMatrix, PDF-417, QR, Code 128, etc.)
+        const hints = new Map();
+        const formats = [
+            ZXing.BarcodeFormat.DATA_MATRIX,
+            ZXing.BarcodeFormat.PDF_417,
+            ZXing.BarcodeFormat.QR_CODE,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODE_39,
+            ZXing.BarcodeFormat.EAN_13
+        ];
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+
+        const codeReader = new ZXing.BrowserMultiFormatReader(hints);
+        let selectedDeviceId = null;
+
+        const videoElement = document.getElementById('video');
+        const cameraSelect = document.getElementById('cameraSelect');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const scanStatus = document.getElementById('scanStatus');
+        const scannedOutput = document.getElementById('scannedOutput');
+        const codeFormat = document.getElementById('codeFormat');
+
+        // Lister les caméras disponibles (privilégier la caméra arrière)
+        async function initCameras() {
+            try {
+                const devices = await codeReader.listVideoInputDevices();
+                cameraSelect.innerHTML = '';
+                devices.forEach((device, idx) => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.text = device.label || `Caméra ${idx + 1}`;
+                    if (device.label.toLowerCase().includes('back') || device.label.toLowerCase().includes('arrière')) {
+                        option.selected = true;
+                        selectedDeviceId = device.deviceId;
+                    }
+                    cameraSelect.appendChild(option);
+                });
+                if (!selectedDeviceId && devices.length > 0) {
+                    selectedDeviceId = devices[devices.length - 1].deviceId;
+                }
+            } catch (err) {
+                scanStatus.textContent = "Erreur caméra : vérifie que le site est bien en HTTPS.";
+            }
+        }
+
+        cameraSelect.addEventListener('change', () => {
+            selectedDeviceId = cameraSelect.value;
+        });
+
+        startBtn.addEventListener('click', async () => {
+            if (!selectedDeviceId) await initCameras();
+            
+            startBtn.classList.add('hidden');
+            stopBtn.classList.remove('hidden');
+            scanStatus.textContent = "Recherche d'un code DataMatrix ou PDF-417...";
+
+            // Amélioration de la netteté vidéo pour les petits DataMatrix
+            const constraints = {
+                video: {
+                    deviceId: selectedDeviceId ? { exact: selectedDeviceId } : undefined,
+                    facingMode: selectedDeviceId ? undefined : "environment",
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                    focusMode: "continuous"
+                }
+            };
+
+            codeReader.decodeFromConstraints(constraints, 'video', (result, err) => {
+                if (result) {
+                    // Vibration courte sur mobile si supportée
+                    if (navigator.vibrate) navigator.vibrate(100);
+                    
+                    scannedOutput.value = result.getText();
+                    codeFormat.textContent = ZXing.BarcodeFormat[result.getBarcodeFormat()];
+                    scanStatus.textContent = "✅ Code détecté avec succès !";
+                }
+            });
+        });
+
+        stopBtn.addEventListener('click', () => {
+            codeReader.reset();
+            stopBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+            scanStatus.textContent = "Caméra arrêtée.";
+        });
+
+        // Gestion de l'affichage Auth
+        document.getElementById('authType').addEventListener('change', (e) => {
+            document.getElementById('basicBox').classList.toggle('hidden', e.target.value !== 'basic');
+            document.getElementById('tokenBox').classList.toggle('hidden', e.target.value !== 'bearer');
+        });
+
+        // Sauvegarde locale pratique pour ne pas retaper l'URL à chaque test
+        ['apiUrl', 'username'].forEach(id => {
+            const el = document.getElementById(id);
+            el.value = localStorage.getItem('test_' + id) || '';
+            el.addEventListener('input', () => localStorage.setItem('test_' + id, el.value));
+        });
+
+        // Appel vers le serveur relais parallèle
+        document.getElementById('testApiBtn').addEventListener('click', async () => {
+            const responseBox = document.getElementById('apiResponse');
+            const statusBadge = document.getElementById('httpStatus');
+            const scannedCode = scannedOutput.value.trim();
+
+            if (!scannedCode) {
+                alert("Scanne d'abord une carte/un récépissé ou saisis un code.");
+                return;
+            }
+
+            responseBox.textContent = "Interrogation de l'API nationale en cours...";
+            statusBadge.textContent = "Chargement...";
+
+            try {
+                const res = await fetch('/api/test-national', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        apiUrl: document.getElementById('apiUrl').value.trim(),
+                        authType: document.getElementById('authType').value,
+                        username: document.getElementById('username').value.trim(),
+                        password: document.getElementById('password').value,
+                        token: document.getElementById('token').value.trim(),
+                        scannedCode: scannedCode,
+                        payloadTemplate: document.getElementById('payloadTemplate').value
+                    })
+                });
+
+                const result = await res.json();
+                statusBadge.textContent = `HTTP ${result.status || 'ERR'}`;
+                responseBox.textContent = JSON.stringify(result, null, 2);
+            } catch (err) {
+                statusBadge.textContent = "Erreur réseau";
+                responseBox.textContent = err.message;
+            }
+        });
+    </script>
+</body>
+</html>

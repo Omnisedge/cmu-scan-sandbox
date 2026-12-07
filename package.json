@@ -1,0 +1,11 @@
+{
+  "name": "test-scan-cmu",
+  "version": "1.0.0",
+  "main": "test-server.js",
+  "scripts": {
+    "start": "node test-server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
