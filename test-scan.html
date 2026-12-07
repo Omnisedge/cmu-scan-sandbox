@@ -3,356 +3,187 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bac à Sable - Scan DataMatrix / PDF-417 & API</title>
+    <title>Diagnostic Scan - DataMatrix / PDF-417</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen p-4 font-sans">
 
     <div class="max-w-lg mx-auto space-y-4">
-        <!-- En-tête -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex items-center justify-between">
-            <div>
-                <h1 class="text-lg font-bold text-emerald-400">Labo Scan CMU (DataMatrix / PDF-417)</h1>
-                <p class="text-xs text-slate-400">Diagnostic caméra & décodage — Mode Test</p>
-            </div>
-            <span class="px-2 py-1 text-xs font-semibold bg-amber-500/20 text-amber-300 rounded-md border border-amber-500/30">
-                MODE TEST
-            </span>
+        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700">
+            <h1 class="text-lg font-bold text-emerald-400">Diagnostic Scan (DataMatrix / PDF-417)</h1>
+            <p id="supportInfo" class="text-xs text-slate-400 mt-1">Vérification des capacités du navigateur...</p>
         </div>
 
-        <!-- Zone Caméra -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-            <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-700 text-xs font-semibold">
-                <button type="button" id="modePdf417" class="py-1.5 px-2 rounded-md bg-emerald-600 text-white transition">
-                    PDF-417 Large
-                </button>
-                <button type="button" id="modeDatamatrix" class="py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition">
-                    DataMatrix
-                </button>
-                <button type="button" id="modeAuto" class="py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition">
-                    Polyvalent
-                </button>
-            </div>
-
             <div class="relative bg-black rounded-lg overflow-hidden aspect-[4/3] flex items-center justify-center border border-slate-600">
                 <video id="video" playsinline muted autoplay class="w-full h-full object-contain"></video>
-
-                <div id="guidePdf417" class="absolute inset-0 pointer-events-none flex items-center justify-center px-2">
-                    <div class="w-full h-24 border-2 border-emerald-400 rounded-md"></div>
-                </div>
-
-                <div id="guideDatamatrix" class="absolute inset-0 pointer-events-none hidden items-center justify-center">
-                    <div class="w-36 h-36 border-2 border-cyan-400 rounded-lg"></div>
-                </div>
-
-                <div id="guideAuto" class="absolute inset-0 pointer-events-none hidden items-center justify-center px-4">
-                    <div class="w-56 h-32 border-2 border-amber-300 rounded-lg"></div>
-                </div>
+                <canvas id="workCanvas" class="hidden"></canvas>
             </div>
 
-            <div class="flex gap-2">
-                <select id="cameraSelect" class="flex-1 bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-2 text-xs sm:text-sm text-white truncate">
-                    <option value="">Caméra arrière (auto)</option>
-                </select>
-                <button type="button" id="startBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg text-sm shrink-0">
-                    Démarrer
+            <div class="flex gap-2 flex-wrap">
+                <button type="button" id="startBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
+                    Caméra
                 </button>
-                <button type="button" id="stopBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3 py-2 rounded-lg text-sm hidden shrink-0">
+                <button type="button" id="stopBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-semibold px-3 py-2 rounded-lg text-sm hidden">
                     Stop
                 </button>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <p id="scanStatus" class="text-xs text-slate-300">
-                    Appuyez sur Démarrer ou prenez une photo nette du code.
-                </p>
-                <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium px-3 py-1.5 rounded-lg shrink-0">
+                <label class="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg text-sm">
                     Photo / Galerie
                     <input type="file" id="imageInput" accept="image/*" capture="environment" class="hidden">
                 </label>
             </div>
+
+            <p id="scanStatus" class="text-xs text-amber-300">Prêt pour le test.</p>
+
+            <!-- Aperçu de l'image analysée -->
+            <div id="previewBox" class="hidden pt-2 border-t border-slate-700">
+                <p class="text-[11px] text-slate-400 mb-1">Aperçu envoyé au décodeur :</p>
+                <img id="debugImg" alt="Aperçu décodage" class="max-h-40 rounded border border-slate-600 mx-auto">
+            </div>
         </div>
 
-        <!-- Résultat du Scan Brut -->
         <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
             <div class="flex justify-between items-center">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Données brutes lues dans le code</label>
+                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">Données brutes lues</label>
                 <span id="codeFormat" class="text-xs bg-slate-700 px-2 py-0.5 rounded text-emerald-300 font-mono">Aucun</span>
             </div>
-            <textarea id="scannedOutput" rows="3" placeholder="Le contenu du code scanné apparaîtra ici..."
-                class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500"></textarea>
-        </div>
-
-        <!-- Configuration de l'API Nationale -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-3">
-            <label class="text-xs font-bold uppercase tracking-wider text-slate-400 block">2. Paramètres de test API Nationale</label>
-
-            <div>
-                <label class="text-xs text-slate-400 block mb-1">URL de l'endpoint (mets <code class="text-amber-300">{{CODE}}</code> là où le numéro doit aller)</label>
-                <input type="text" id="apiUrl" placeholder="https://api.exemple.ci/v1/cartes/{{CODE}}"
-                    class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm font-mono text-white">
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="text-xs text-slate-400 block mb-1">Authentification</label>
-                    <select id="authType" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                        <option value="basic">Identifiant + Mot de passe (Basic)</option>
-                        <option value="bearer">Token (Bearer JWT)</option>
-                        <option value="none">Aucune (ou dans le JSON)</option>
-                    </select>
-                </div>
-                <div id="tokenBox" class="hidden">
-                    <label class="text-xs text-slate-400 block mb-1">Token</label>
-                    <input type="password" id="token" placeholder="eyJhbGci..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                </div>
-            </div>
-
-            <div id="basicBox" class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="text-xs text-slate-400 block mb-1">Identifiant</label>
-                    <input type="text" id="username" placeholder="ex: opt_tonkpi" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                </div>
-                <div>
-                    <label class="text-xs text-slate-400 block mb-1">Mot de passe</label>
-                    <input type="password" id="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
-                </div>
-            </div>
-
-            <div>
-                <label class="text-xs text-slate-400 block mb-1">Corps JSON (Optionnel - laisser vide pour une requête GET)</label>
-                <textarea id="payloadTemplate" rows="2" placeholder='Ex: {"numero_carte": "{{CODE}}"}'
-                    class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs font-mono text-slate-300"></textarea>
-            </div>
-
-            <button type="button" id="testApiBtn" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-lg text-sm transition">
-                Interroger l'API avec ce code
-            </button>
-        </div>
-
-        <!-- Réponse de l'API -->
-        <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-2">
-            <div class="flex justify-between items-center">
-                <label class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Réponse renvoyée par l'API</label>
-                <span id="httpStatus" class="text-xs font-mono text-slate-400">En attente</span>
-            </div>
-            <pre id="apiResponse" class="bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-amber-200 overflow-x-auto max-h-80 whitespace-pre-wrap">// Les informations retournées par le serveur national s'afficheront ici...</pre>
+            <textarea id="scannedOutput" rows="3" placeholder="Le texte décodé apparaîtra ici..."
+                class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-sm font-mono text-emerald-300"></textarea>
         </div>
     </div>
 
     <script>
-        let currentMode = 'pdf417';
-        let selectedDeviceId = null;
-        let isScanning = false;
-        let frameCount = 0;
-
-        const cameraSelect = document.getElementById('cameraSelect');
+        const supportInfo = document.getElementById('supportInfo');
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('workCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
         const startBtn = document.getElementById('startBtn');
         const stopBtn = document.getElementById('stopBtn');
+        const imageInput = document.getElementById('imageInput');
         const scanStatus = document.getElementById('scanStatus');
         const scannedOutput = document.getElementById('scannedOutput');
         const codeFormat = document.getElementById('codeFormat');
-        const imageInput = document.getElementById('imageInput');
+        const previewBox = document.getElementById('previewBox');
+        const debugImg = document.getElementById('debugImg');
 
-        const guidePdf417 = document.getElementById('guidePdf417');
-        const guideDatamatrix = document.getElementById('guideDatamatrix');
-        const guideAuto = document.getElementById('guideAuto');
+        let stream = null;
+        let timer = null;
+        let isScanning = false;
+        let nativeDetector = null;
+        let supportedNativeFormats = [];
 
-        const modePdf417Btn = document.getElementById('modePdf417');
-        const modeDatamatrixBtn = document.getElementById('modeDatamatrix');
-        const modeAutoBtn = document.getElementById('modeAuto');
+        const hints = new Map();
+        hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+            ZXing.BarcodeFormat.PDF_417,
+            ZXing.BarcodeFormat.DATA_MATRIX,
+            ZXing.BarcodeFormat.QR_CODE,
+            ZXing.BarcodeFormat.CODE_128,
+            ZXing.BarcodeFormat.CODE_39
+        ]);
+        hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+        const zxingReader = new ZXing.BrowserMultiFormatReader(hints);
 
-        function buildReaderForMode(mode) {
-            const hints = new Map();
-            let formats;
-
-            if (mode === 'pdf417') {
-                formats = [ZXing.BarcodeFormat.PDF_417, ZXing.BarcodeFormat.DATA_MATRIX];
-            } else if (mode === 'datamatrix') {
-                formats = [ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE, ZXing.BarcodeFormat.PDF_417];
-            } else {
-                formats = [
-                    ZXing.BarcodeFormat.PDF_417,
-                    ZXing.BarcodeFormat.DATA_MATRIX,
-                    ZXing.BarcodeFormat.QR_CODE,
-                    ZXing.BarcodeFormat.CODE_128,
-                    ZXing.BarcodeFormat.CODE_39,
-                    ZXing.BarcodeFormat.EAN_13
-                ];
-            }
-
-            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
-            hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
-            return new ZXing.BrowserMultiFormatReader(hints);
-        }
-
-        let codeReader = buildReaderForMode(currentMode);
-
-        function updateGuideUI() {
-            guidePdf417.classList.toggle('hidden', currentMode !== 'pdf417');
-            guidePdf417.classList.toggle('flex', currentMode === 'pdf417');
-
-            guideDatamatrix.classList.toggle('hidden', currentMode !== 'datamatrix');
-            guideDatamatrix.classList.toggle('flex', currentMode === 'datamatrix');
-
-            guideAuto.classList.toggle('hidden', currentMode !== 'auto');
-            guideAuto.classList.toggle('flex', currentMode === 'auto');
-
-            modePdf417Btn.className = currentMode === 'pdf417'
-                ? 'py-1.5 px-2 rounded-md bg-emerald-600 text-white transition'
-                : 'py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition';
-
-            modeDatamatrixBtn.className = currentMode === 'datamatrix'
-                ? 'py-1.5 px-2 rounded-md bg-cyan-600 text-white transition'
-                : 'py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition';
-
-            modeAutoBtn.className = currentMode === 'auto'
-                ? 'py-1.5 px-2 rounded-md bg-amber-500 text-slate-950 font-bold transition'
-                : 'py-1.5 px-2 rounded-md text-slate-300 hover:bg-slate-800 transition';
-        }
-
-        async function switchMode(newMode) {
-            currentMode = newMode;
-            updateGuideUI();
-            const wasScanning = isScanning;
-            stopScanner();
-            codeReader = buildReaderForMode(currentMode);
-            if (wasScanning) {
-                await startScanner();
-            }
-        }
-
-        modePdf417Btn.addEventListener('click', () => switchMode('pdf417'));
-        modeDatamatrixBtn.addEventListener('click', () => switchMode('datamatrix'));
-        modeAutoBtn.addEventListener('click', () => switchMode('auto'));
-
-        async function initCameras() {
-            try {
-                const devices = await codeReader.listVideoInputDevices();
-                cameraSelect.innerHTML = '';
-                devices.forEach((device, idx) => {
-                    const option = document.createElement('option');
-                    option.value = device.deviceId;
-                    option.text = device.label || `Caméra ${idx + 1}`;
-                    const label = (device.label || '').toLowerCase();
-                    if (label.includes('back') || label.includes('arrière') || label.includes('rear') || label.includes('environment')) {
-                        option.selected = true;
-                        selectedDeviceId = device.deviceId;
-                    }
-                    cameraSelect.appendChild(option);
-                });
-                if (!selectedDeviceId && devices.length > 0) {
-                    selectedDeviceId = devices[devices.length - 1].deviceId;
+        (async () => {
+            if ('BarcodeDetector' in window) {
+                try {
+                    supportedNativeFormats = await window.BarcodeDetector.getSupportedFormats();
+                    const usable = supportedNativeFormats.filter(f => ['data_matrix', 'pdf417', 'qr_code', 'code_128'].includes(f));
+                    if (usable.length) nativeDetector = new window.BarcodeDetector({ formats: usable });
+                    supportInfo.textContent = 'BarcodeDetector formats : ' + (usable.join(', ') || 'aucun 2D/PDF417 supporté');
+                } catch (e) {
+                    supportInfo.textContent = 'BarcodeDetector erreur : ' + e.message;
                 }
-            } catch (err) {
-                scanStatus.textContent = "Erreur liste caméras : " + (err.name || err.message);
-            }
-        }
-
-        cameraSelect.addEventListener('change', async () => {
-            selectedDeviceId = cameraSelect.value;
-            if (isScanning) {
-                stopScanner();
-                await startScanner();
-            }
-        });
-
-        function getVideoConstraints() {
-            const video = {
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
-            };
-
-            if (selectedDeviceId) {
-                video.deviceId = { exact: selectedDeviceId };
             } else {
-                video.facingMode = { ideal: 'environment' };
+                supportInfo.textContent = 'BarcodeDetector absent -> utilisation de ZXing uniquement.';
             }
+        })();
 
-            return { video, audio: false };
+        function showPreview(dataUrl) {
+            debugImg.src = dataUrl;
+            previewBox.classList.remove('hidden');
         }
 
-        async function startScanner() {
-            if (typeof ZXing === 'undefined') {
-                scanStatus.textContent = "❌ Bibliothèque ZXing non chargée (vérifiez la connexion internet).";
-                return;
-            }
+        function setFound(val, fmt, engine) {
+            scannedOutput.value = val;
+            codeFormat.textContent = fmt || 'OK';
+            scanStatus.textContent = `✅ Lu via ${engine} !`;
+            stopCam();
+        }
 
-            if (!selectedDeviceId) {
-                await initCameras();
-            }
-
-            stopScanner();
-            isScanning = true;
-            frameCount = 0;
-            startBtn.classList.add('hidden');
-            stopBtn.classList.remove('hidden');
-            scanStatus.textContent = "Caméra active — visez le code (DataMatrix ou PDF-417)...";
-
-            try {
-                await codeReader.decodeFromConstraints(getVideoConstraints(), 'video', (result, err) => {
-                    if (!isScanning) return;
-
-                    if (result) {
-                        if (navigator.vibrate) navigator.vibrate(100);
-                        scannedOutput.value = result.getText();
-                        codeFormat.textContent = ZXing.BarcodeFormat[result.getBarcodeFormat()];
-                        scanStatus.textContent = "✅ Code détecté ! Appuyez sur Démarrer pour scanner un autre code.";
-                        stopScanner();
-                        return;
+        async function tryDecodeSource(sourceElement, labelText) {
+            if (nativeDetector) {
+                try {
+                    const res = await nativeDetector.detect(sourceElement);
+                    if (res && res.length > 0) {
+                        setFound(res[0].rawValue, (res[0].format || 'NATIVE').toUpperCase(), 'BarcodeDetector');
+                        return true;
                     }
-
-                    if (err && err.name !== 'NotFoundException') {
-                        scanStatus.textContent = "Alerte lecture : " + (err.name || err.message);
-                    } else {
-                        frameCount++;
-                        if (frameCount % 25 === 0) {
-                            scanStatus.textContent = `Recherche en cours (${currentMode.toUpperCase()})... rapprochez ou éloignez le code.`;
-                        }
-                    }
-                });
-            } catch (err) {
-                isScanning = false;
-                startBtn.classList.remove('hidden');
-                stopBtn.classList.add('hidden');
-                scanStatus.textContent = "❌ Erreur caméra : " + (err.name || '') + " — " + (err.message || "vérifiez l'accès caméra.");
+                } catch (e) {}
             }
+
+            if (typeof ZXing !== 'undefined') {
+                try {
+                    const res = await zxingReader.decodeFromImageElement(sourceElement);
+                    if (res) {
+                        setFound(res.getText(), ZXing.BarcodeFormat[res.getBarcodeFormat()] || 'ZXING', 'ZXing');
+                        return true;
+                    }
+                } catch (e) {}
+            }
+
+            if (labelText) scanStatus.textContent = labelText;
+            return false;
         }
 
-        function stopScanner() {
-            isScanning = false;
-            try {
-                codeReader.reset();
-            } catch (e) {}
-            stopBtn.classList.add('hidden');
-            startBtn.classList.remove('hidden');
+        function drawProcessedImage(img, contrastBoost = false, cropCenterBand = false) {
+            let sx = 0, sy = 0, sw = img.naturalWidth || img.width, sh = img.naturalHeight || img.height;
+            if (cropCenterBand) {
+                sy = Math.floor(sh * 0.25);
+                sh = Math.floor(sh * 0.5);
+            }
+
+            const maxW = 1400;
+            const scale = sw > maxW ? maxW / sw : 1;
+            canvas.width = Math.max(1, Math.floor(sw * scale));
+            canvas.height = Math.max(1, Math.floor(sh * scale));
+
+            ctx.filter = contrastBoost ? 'grayscale(100%) contrast(175%)' : 'none';
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+            ctx.filter = 'none';
+            return canvas.toDataURL('image/jpeg', 0.92);
         }
 
-        startBtn.addEventListener('click', startScanner);
-        stopBtn.addEventListener('click', () => {
-            stopScanner();
-            scanStatus.textContent = "Caméra arrêtée.";
-        });
-
-        imageInput.addEventListener('change', async (e) => {
+        imageInput.addEventListener('change', (e) => {
             const file = e.target.files && e.target.files[0];
             if (!file) return;
+            scanStatus.textContent = 'Test de décodage sur la photo...';
 
-            scanStatus.textContent = "Analyse de la photo en cours...";
             const reader = new FileReader();
-            reader.onload = async () => {
+            reader.onload = () => {
                 const img = new Image();
                 img.onload = async () => {
-                    try {
-                        const result = await codeReader.decodeFromImageElement(img);
-                        if (navigator.vibrate) navigator.vibrate(100);
-                        scannedOutput.value = result.getText();
-                        codeFormat.textContent = ZXing.BarcodeFormat[result.getBarcodeFormat()];
-                        scanStatus.textContent = "✅ Code lu depuis la photo !";
-                    } catch (err) {
-                        scanStatus.textContent = "❌ Code non reconnu sur cette photo (" + (err.name || "décodage impossible") + ").";
-                    }
+                    // 1. Image originale
+                    showPreview(img.src);
+                    if (await tryDecodeSource(img)) return;
+
+                    // 2. Contraste élevé
+                    const highContrastUrl = drawProcessedImage(img, true, false);
+                    const img2 = new Image();
+                    img2.onload = async () => {
+                        showPreview(highContrastUrl);
+                        if (await tryDecodeSource(img2)) return;
+
+                        // 3. Bande centrale contrastée (utile pour PDF-417)
+                        const bandUrl = drawProcessedImage(img, true, true);
+                        const img3 = new Image();
+                        img3.onload = async () => {
+                            showPreview(bandUrl);
+                            if (await tryDecodeSource(img3, '❌ Code non reconnu même après contraste et recadrage.')) return;
+                        };
+                        img3.src = bandUrl;
+                    };
+                    img2.src = highContrastUrl;
                 };
                 img.src = reader.result;
             };
@@ -360,55 +191,64 @@
             imageInput.value = '';
         });
 
-        document.getElementById('authType').addEventListener('change', (e) => {
-            document.getElementById('basicBox').classList.toggle('hidden', e.target.value !== 'basic');
-            document.getElementById('tokenBox').classList.toggle('hidden', e.target.value !== 'bearer');
-        });
-
-        ['apiUrl', 'username'].forEach(id => {
-            const el = document.getElementById(id);
-            el.value = localStorage.getItem('test_' + id) || '';
-            el.addEventListener('input', () => localStorage.setItem('test_' + id, el.value));
-        });
-
-        document.getElementById('testApiBtn').addEventListener('click', async () => {
-            const responseBox = document.getElementById('apiResponse');
-            const statusBadge = document.getElementById('httpStatus');
-            const scannedCode = scannedOutput.value.trim();
-
-            if (!scannedCode) {
-                alert("Scanne d'abord une carte/un récépissé ou saisis un code.");
-                return;
-            }
-
-            responseBox.textContent = "Interrogation de l'API nationale en cours...";
-            statusBadge.textContent = "Chargement...";
+        async function startCam() {
+            stopCam();
+            isScanning = true;
+            startBtn.classList.add('hidden');
+            stopBtn.classList.remove('hidden');
+            scanStatus.textContent = 'Caméra active...';
 
             try {
-                const res = await fetch('/api/test-national', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        apiUrl: document.getElementById('apiUrl').value.trim(),
-                        authType: document.getElementById('authType').value,
-                        username: document.getElementById('username').value.trim(),
-                        password: document.getElementById('password').value,
-                        token: document.getElementById('token').value.trim(),
-                        scannedCode: scannedCode,
-                        payloadTemplate: document.getElementById('payloadTemplate').value
-                    })
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                    audio: false
                 });
+                video.srcObject = stream;
+                await video.play();
 
-                const result = await res.json();
-                statusBadge.textContent = `HTTP ${result.status || 'ERR'}`;
-                responseBox.textContent = JSON.stringify(result, null, 2);
+                timer = setInterval(async () => {
+                    if (!isScanning || !video.videoWidth) return;
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                    if (nativeDetector) {
+                        try {
+                            const r = await nativeDetector.detect(canvas);
+                            if (r && r.length) {
+                                setFound(r[0].rawValue, (r[0].format || 'NATIVE').toUpperCase(), 'BarcodeDetector');
+                                return;
+                            }
+                        } catch (e) {}
+                    }
+
+                    if (typeof ZXing !== 'undefined') {
+                        try {
+                            const url = canvas.toDataURL('image/jpeg', 0.9);
+                            const r = await zxingReader.decodeFromImageUrl(url);
+                            if (r) setFound(r.getText(), ZXing.BarcodeFormat[r.getBarcodeFormat()] || 'ZXING', 'ZXing');
+                        } catch (e) {}
+                    }
+                }, 500);
             } catch (err) {
-                statusBadge.textContent = "Erreur réseau";
-                responseBox.textContent = err.message;
+                isScanning = false;
+                startBtn.classList.remove('hidden');
+                stopBtn.classList.add('hidden');
+                scanStatus.textContent = 'Erreur caméra : ' + err.message;
             }
-        });
+        }
 
-        updateGuideUI();
+        function stopCam() {
+            isScanning = false;
+            if (timer) { clearInterval(timer); timer = null; }
+            if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+            video.srcObject = null;
+            stopBtn.classList.add('hidden');
+            startBtn.classList.remove('hidden');
+        }
+
+        startBtn.addEventListener('click', startCam);
+        stopBtn.addEventListener('click', () => { stopCam(); scanStatus.textContent = 'Caméra arrêtée.'; });
     </script>
 </body>
 </html>
